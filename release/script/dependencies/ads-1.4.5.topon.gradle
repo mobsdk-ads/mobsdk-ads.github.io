@@ -18,6 +18,9 @@ def BIDMACHINE = "bidmachine"
 def VERVE = "verve"
 def TAURUSX = "taurusx"
 
+def allNetwork = [TOPON, ADMOB, FACEBOOK, APPLOVIN, PANGLE, UNITY, VUNGLE, IRONSOURCE, MINTEGRAL, CHARTBOOST, FYBER, BIGO, YANDEX, MYTARGET, BIDMACHINE, VERVE, TAURUSX]
+def projectName = String.format(Locale.US, "%s", project.name)
+
 def greenText(text) {
     try {
         return "\u001B[32m${text}\u001B[0m"
@@ -46,18 +49,19 @@ boolean hasLibsInDir(String dirName, List<String> extensions = ['.aar', '.jar'])
     }
 }
 
-boolean hasAdmobGen(admobGen) {
-    return isContainPlatform(getUserSelectNetwork(), admobGen)
+boolean hasAdmobGen(userSelectNetwork, admobGen) {
+    return userSelectNetwork != null && !userSelectNetwork.isEmpty() && isContainPlatform(userSelectNetwork, admobGen)
 }
+
 
 try {
     def userSelectNetwork = getUserSelectNetwork()
-    if (userSelectNetwork != null && !userSelectNetwork.isEmpty()) {
-        def projectName = String.format(Locale.US, "%s", project.name)
-        println greenText("> Task :${projectName}:supportNetworkName() networkPlatform : " + userSelectNetwork)
-    }
+    println greenText("> Task :${projectName}:supportNetworkName() networkPlatform : " + (userSelectNetwork ?: allNetwork))
 } catch (Exception ignored) {
 }
+
+def containAdmobNextGen = hasAdmobGen(getUserSelectNetwork(), ADMOB_GEN)
+println greenText("> Task :${projectName}:supportNetworkName() containAdmobGen : " + containAdmobNextGen)
 
 def isContainPlatform(platform_array, platform) {
     try {
@@ -70,7 +74,7 @@ def isContainPlatform(platform_array, platform) {
     return true
 }
 
-if (hasAdmobGen(ADMOB_GEN)) {
+if (containAdmobNextGen) {
     configurations.configureEach {
         exclude group: 'com.google.android.gms', module: 'play-services-ads'
         exclude group: 'com.google.android.gms', module: 'play-services-ads-lite'
@@ -84,21 +88,21 @@ dependencies {
     implementation 'com.android.installreferrer:installreferrer:2.2'
 
     if (isContainPlatform(getUserSelectNetwork(), ADMOB)) {
-        if (hasAdmobGen(ADMOB_GEN)) {
+        if (containAdmobNextGen) {
             api "com.google.android.libraries.ads.mobile.sdk:ads-mobile-sdk:1.6.0"
         } else {
             api "com.google.android.gms:play-services-ads:25.5.0"
         }
         // admob applovin mediation
         if (isContainPlatform(getUserSelectNetwork(), APPLOVIN)) {
-            if (!hasAdmobGen(ADMOB_GEN)) {
+            if (!containAdmobNextGen) {
                 implementation 'com.applovin.mediation:google-adapter:25.5.0.0@aar'
                 implementation 'com.applovin.mediation:google-ad-manager-adapter:25.5.0.0@aar'
             }
         }
         // topon mediation
         if (isContainPlatform(getUserSelectNetwork(), TOPON)) {    //Admob
-            if (hasAdmobGen(ADMOB_GEN)) {
+            if (containAdmobNextGen) {
                 api "com.anythink.sdk:adapter-tpn-gma-next-gen:1.6.0.1.1"
             } else {
                 api "com.anythink.sdk:adapter-tpn-admob:25.5.0.1.2"
