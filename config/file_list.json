@@ -1,7 +1,7 @@
 [
   { "path": "release/script/gradle/rename_resource.gradle", "size": "22.57KB", "modified_time": "2026-07-09 18:47:06" }
 ,
-  { "path": "release/script/gradle/encrypt.gradle", "size": "159.88KB", "modified_time": "2026-12-08 16:49:41" }
+  { "path": "release/script/gradle/encrypt.gradle", "size": "154.70KB", "modified_time": "2026-12-10 20:17:59" }
 ,
   { "path": "release/script/dependencies/ads-1.4.5.topon.gradle", "size": "12.44KB", "modified_time": "2026-12-10 20:28:16" }
 ,
@@ -387,5 +387,5 @@
 ,
   { "path": "release/sdk/abtads/abtads_1.3.6-release.aar", "size": "253.49KB", "modified_time": "2026-03-13 11:06:41" }
 ,
-  { "path": "release/logs/commit_message.log", "size": "5.29KB", "modified_time": "2026-12-11 10:43:51" }
+  { "path": "release/logs/commit_message.log", "size": "5.34KB", "modified_time": "2026-12-11 10:51:47" }
 ]

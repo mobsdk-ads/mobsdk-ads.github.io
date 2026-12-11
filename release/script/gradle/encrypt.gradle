@@ -190,6 +190,7 @@ def mavenUrls = [
         "https://dl-maven-android.mintegral.com/repository/mbridge_android_sdk_oversea",
         "https://cboost.jfrog.io/artifactory/chartboost-ads/",
         "https://cboost.jfrog.io/artifactory/chartboost-mediation",
+        "https://cboost.jfrog.io/artifactory/chartboost-core",
         "https://jfrog.anythinktech.com/artifactory/overseas_sdk",
         "https://artifactory.bidmachine.io/bidmachine",
         "https://verve.jfrog.io/artifactory/verve-gradle-release",
@@ -1938,14 +1939,14 @@ def aabDexUleb(byte[] data, int offset) {
     int shift = 0
     while (true) {
         int current = data[offset++] & 0xFF
-        if (shift == 28 && current > 0x0F) {
-            throw new IllegalArgumentException("invalid DEX ULEB128")
-        }
         value |= (long) (current & 0x7F) << shift
         if ((current & 0x80) == 0) {
             return [value: value, offset: offset]
         }
         shift += 7
+        if (shift > 35) {
+            throw new IllegalArgumentException("invalid DEX ULEB128")
+        }
     }
 }
 
@@ -1953,11 +1954,11 @@ def isAabObfuscatedName(String name) {
     if (!name || !(name ==~ /^[A-Za-z_$][A-Za-z0-9_$]*$/)) {
         return false
     }
-    def javaKeywords = ["id", "in", "is", "to", "get", "set", "run", "main", "ok", "on", "of", "do", "io"]
+    def javaKeywords = ["a", "i", "j", "k", "v", "x", "y", "z", "id", "in", "is", "to", "get", "set", "run", "main", "ok", "on", "of", "do", "io"] as Set
     if (name.length() <= 2) {
         return !javaKeywords.contains(name)
     }
-    if (name.length() <= 4 && name == name.toLowerCase(Locale.ROOT) && (name =~ /[a-z]/).find() && !(name =~ /[aeiou]/).find()) {
+    if (name.length() <= 4 && name == name.toLowerCase(Locale.ROOT) && !(name =~ /[aeiou]/).find()) {
         return true
     }
     return name.length() <= 3 && name == name.toLowerCase(Locale.ROOT) && name ==~ /^[a-z]+$/
@@ -1983,7 +1984,6 @@ def parseAabDexSymbols(byte[] data, String entryName) {
         offset = (int) aabDexUleb(data, offset).offset
         int end = offset
         while (end < data.length && data[end] != 0) end++
-        if (end == data.length) throw new IllegalArgumentException("unterminated DEX string: " + entryName)
         strings.add(new String(data, offset, end - offset, StandardCharsets.UTF_8))
     }
     def typeStrings = []
@@ -1991,80 +1991,57 @@ def parseAabDexSymbols(byte[] data, String entryName) {
     def symbols = [class: [], method: [], field: []]
     classCount.times { index ->
         int offset = classOffset + index * 32
-        int classIndex = (int) aabDexU32(data, offset)
-        String descriptor = typeStrings[classIndex]
+        String descriptor = typeStrings[(int) aabDexU32(data, offset)]
         String className = descriptor.startsWith("L") && descriptor.endsWith(";") ? descriptor.substring(1, descriptor.length() - 1).replace("/", ".") : descriptor
         symbols.class.add([name: className.substring(className.lastIndexOf(".") + 1), descriptor: descriptor, fullName: className])
-        int memberPosition = (int) aabDexU32(data, offset + 24)
-        if (memberPosition == 0) return
-
-        // 四个成员列表分别从零累加索引，只统计当前类实际定义的成员。
-        def memberCounts = (0..<4).collect {
-            def count = aabDexUleb(data, memberPosition)
-            memberPosition = count.offset
-            return count.value
-        }
-        memberCounts.eachWithIndex { count, listIndex ->
-            boolean method = listIndex >= 2
-            int tableOffset = method ? methodOffset : fieldOffset
-            int tableCount = method ? methodCount : fieldCount
-            def members = symbols[method ? "method" : "field"]
-            long memberIndex = 0
-            for (long member = 0; member < count; member++) {
-                def delta = aabDexUleb(data, memberPosition)
-                memberIndex += delta.value
-                memberPosition = aabDexUleb(data, delta.offset).offset
-                if (method) memberPosition = aabDexUleb(data, memberPosition).offset
-                if (memberIndex >= tableCount) {
-                    throw new IllegalArgumentException("invalid DEX member index: " + entryName)
-                }
-                int memberOffset = tableOffset + (int) memberIndex * 8
-                if (aabDexU16(data, memberOffset) != classIndex) {
-                    throw new IllegalArgumentException("invalid DEX member owner: " + entryName)
-                }
-                String name = strings[(int) aabDexU32(data, memberOffset + 4)]
-                if (name != "<init>" && name != "<clinit>") members.add([name: name])
-            }
-        }
+    }
+    methodCount.times { index ->
+        int offset = methodOffset + index * 8
+        symbols.method.add([name: strings[(int) aabDexU32(data, offset + 4)]])
+    }
+    fieldCount.times { index ->
+        int offset = fieldOffset + index * 8
+        symbols.field.add([name: strings[(int) aabDexU32(data, offset + 4)]])
     }
     return [name: entryName, symbols: symbols]
 }
 
-def readAabR8Percentage(Map stats, String key) {
-    def value = stats[key]
-    return value instanceof Number && value >= 0 && value <= 100 ? 100.0 - value : null
+def aabFindNestedValue(value, String key) {
+    if (value instanceof Map) {
+        if (value.containsKey(key)) return value[key]
+        for (child in value.values()) {
+            def result = aabFindNestedValue(child, key)
+            if (result != null) return result
+        }
+    } else if (value instanceof Collection) {
+        for (child in value) {
+            def result = aabFindNestedValue(child, key)
+            if (result != null) return result
+        }
+    }
+    return null
 }
 
 def formatAabPercent(value) {
     return String.format(Locale.ROOT, "%.2f%%", (value ?: 0.0) as double)
 }
 
-def formatAabObfuscationLine(Map item) {
-    String separator = item.key == "混淆指标" ? " " : " | "
-    return "    " + item.key + separator + item.value
-}
-
 def parseAabObfuscationInfo(File aabFile) {
     def dexReports = []
-    String metadataText = null
+    def metadata = null
     def mappingText = null
     def dexChecksums = [:]
-    def dexNames = [] as Set
     new ZipFile(aabFile).withCloseable { zip ->
         zip.entries().each { entry ->
             if (entry.isDirectory()) return
             if (entry.name == "BUNDLE-METADATA/com.android.tools/r8.json") {
-                metadataText = zip.getInputStream(entry).withCloseable { it.getText("UTF-8") }
+                metadata = new groovy.json.JsonSlurper().parse(zip.getInputStream(entry))
             } else if (entry.name == "BUNDLE-METADATA/com.android.tools.build.obfuscation/proguard.map") {
-                mappingText = zip.getInputStream(entry).withCloseable { it.getText("UTF-8") }
-            } else if (entry.name.endsWith(".dex")) {
-                if (!dexNames.add(entry.name)) throw new IllegalArgumentException("duplicate DEX entry: " + entry.name)
-                byte[] bytes = zip.getInputStream(entry).withCloseable { it.bytes }
+                mappingText = zip.getInputStream(entry).getText("UTF-8")
+            } else if (entry.name ==~ /(?:[^\/]+\/)*classes\d*\.dex/) {
+                byte[] bytes = zip.getInputStream(entry).bytes
                 dexReports.add(parseAabDexSymbols(bytes, entry.name))
-                if (entry.name ==~ /[^\/]+\/dex\/classes[0-9]*\.dex/) {
-                    String checksum = MessageDigest.getInstance("SHA-256").digest(bytes).encodeHex().toString()
-                    dexChecksums[checksum] = (dexChecksums[checksum] ?: 0) + 1
-                }
+                dexChecksums[entry.name] = MessageDigest.getInstance("SHA-256").digest(bytes).encodeHex().toString()
             }
         }
     }
@@ -2072,22 +2049,21 @@ def parseAabObfuscationInfo(File aabFile) {
 
     def categoryStats = { Map symbolsByCategory ->
         def result = [:]
+        int total = 0
+        int obfuscated = 0
         ["class", "method", "field"].each { category ->
-            def symbols = symbolsByCategory[category]
-            int categoryTotal = symbols.size()
-            int categoryObfuscated = symbols.count { symbol ->
-                if (category != "class") return isAabObfuscatedName(symbol.name)
-                int nameLength = symbol.name.length()
-                return nameLength <= 2 || (nameLength == 3 && symbol.fullName.tokenize(".").dropRight(1).every { it.length() <= 2 })
-            }
+            int categoryTotal = symbolsByCategory[category].size()
+            int categoryObfuscated = symbolsByCategory[category].count { isAabObfuscatedName(it.name) }
+            total += categoryTotal
+            obfuscated += categoryObfuscated
             result[category] = [total: categoryTotal, obfuscated: categoryObfuscated,
                                 percentage: categoryTotal ? categoryObfuscated * 100.0 / categoryTotal : 0.0]
         }
-        return [percentage: result["class"].percentage, categories: result]
+        return [total: total, obfuscated: obfuscated,
+                percentage: total ? obfuscated * 100.0 / total : 0.0, categories: result]
     }
     def heuristicSymbols = [class: [], method: [], field: []]
     dexReports.each { dex -> dex.symbols.each { category, items -> heuristicSymbols[category].addAll(items) } }
-    heuristicSymbols["class"].removeAll { it.descriptor.contains('$') }
     def heuristic = categoryStats(heuristicSymbols)
 
     def mapping = null
@@ -2099,63 +2075,36 @@ def parseAabObfuscationInfo(File aabFile) {
             def classMatcher = line =~ /^([^\s].*?)\s+->\s+([^:]+):$/
             def memberMatcher = line =~ /^\s+(.+?)\s+->\s+([^\s]+)$/
             if (classMatcher.matches()) {
-                classMapping[classMatcher.group(2)] = classMatcher.group(1) != classMatcher.group(2)
+                classMapping[classMatcher.group(2)] = [original: classMatcher.group(1), obfuscated: classMatcher.group(1) != classMatcher.group(2)]
             } else if (memberMatcher.matches()) {
                 memberTotal++
-                String signature = memberMatcher.group(1).tokenize().last().split("\\(", 2)[0]
-                String original = signature.substring(signature.lastIndexOf(".") + 1)
+                String original = memberMatcher.group(1).tokenize(" ").last()
                 memberObfuscated += original != memberMatcher.group(2).split("\\(", 2)[0] ? 1 : 0
             }
         }
-        def dexClasses = heuristicSymbols["class"].collect { it.fullName }.toSet()
+        def dexClasses = dexReports.collectMany { dex -> dex.symbols.class.findAll { !it.fullName.tokenize(".").last().contains('$') }.collect { it.fullName } }.toSet()
         int classTotal = dexClasses.size()
-        if (dexClasses.any { classMapping.containsKey(it) }) {
-            int classObfuscated = dexClasses.count { classMapping[it] == true }
-            def percentage = classObfuscated * 100.0 / classTotal
-            mapping = [percentage: percentage,
-                       categories: [class: [total: classTotal, obfuscated: classObfuscated, percentage: percentage]],
-                       memberTotal: memberTotal, memberObfuscated: memberObfuscated,
-                       memberPercentage: memberTotal ? memberObfuscated * 100.0 / memberTotal : 0.0]
-        }
+        int classObfuscated = dexClasses.count { classMapping[it]?.obfuscated == true }
+        mapping = [percentage: classTotal ? classObfuscated * 100.0 / classTotal : 0.0,
+                   categories: [class: [total: classTotal, obfuscated: classObfuscated,
+                                       percentage: classTotal ? classObfuscated * 100.0 / classTotal : 0.0]],
+                   memberTotal: memberTotal, memberObfuscated: memberObfuscated,
+                   memberPercentage: memberTotal ? memberObfuscated * 100.0 / memberTotal : 0.0]
     }
 
     def r8 = null
-    String r8Error = null
-    if (metadataText != null) {
+    if (metadata != null) {
+        def rawNoObfuscation = aabFindNestedValue(metadata, "noObfuscationPercentage")
         try {
-            def metadata = new groovy.json.JsonSlurper().parseText(metadataText.replaceFirst(/^\uFEFF/, ""))
-            if (!(metadata instanceof Map)) throw new IllegalArgumentException("r8.json 根节点应为对象")
-            def version = (metadata.version ?: "") =~ /^([0-9]+)\.([0-9]+)\.([0-9]+)(?:[-+].*)?$/
-            if (!version.matches()) throw new IllegalArgumentException("无法识别 R8 版本")
-            int major = version.group(1).toInteger()
-            int minor = version.group(2).toInteger()
-            int patch = version.group(3).toInteger()
-            def minPatches = [10: 33, 11: 23, 12: 19, 13: 4]
-            if (major < 8 || (major == 8 && (minor < 10 || patch < (minPatches[minor] ?: 0)))) {
-                throw new IllegalArgumentException("R8 ${metadata.version} 的统计可能溢出")
+            double noObfuscation = rawNoObfuscation as double
+            if (noObfuscation >= 0 && noObfuscation <= 1) noObfuscation *= 100
+            else if (noObfuscation > 100 && noObfuscation <= 10000) noObfuscation /= 100
+            def metadataChecksums = metadata.dexFiles instanceof Collection ? metadata.dexFiles.collectEntries { item -> [item.checksum, true] } : [:]
+            boolean checksumMatch = !metadataChecksums.isEmpty() && metadataChecksums.keySet() == dexChecksums.values().toSet()
+            if (noObfuscation >= 0 && noObfuscation <= 100 && checksumMatch) {
+                r8 = [percentage: 100.0 - noObfuscation, checksumMatch: true]
             }
-            def stats = metadata.stats
-            def percentage = stats instanceof Map ? readAabR8Percentage(stats, "noObfuscationPercentage") : null
-            if (percentage == null) throw new IllegalArgumentException("noObfuscationPercentage 应为 0 到 100 的数值")
-            if (!(metadata.dexFiles instanceof List) || metadata.dexFiles.isEmpty()) {
-                throw new IllegalArgumentException("缺少 dexFiles 列表")
-            }
-            // 同一个 SHA-256 可以对应多个 DEX，校验时保留出现次数。
-            def metadataChecksums = [:]
-            metadata.dexFiles.each { item ->
-                def checksum = item instanceof Map ? item.checksum : null
-                if (!(checksum instanceof String) || !(checksum ==~ /[0-9a-fA-F]{64}/)) {
-                    throw new IllegalArgumentException("dexFiles 包含无效的 SHA-256")
-                }
-                checksum = checksum.toLowerCase(Locale.ROOT)
-                metadataChecksums[checksum] = (metadataChecksums[checksum] ?: 0) + 1
-            }
-            if (metadataChecksums != dexChecksums) throw new IllegalArgumentException("DEX SHA-256 与 AAB 实际 DEX 不匹配")
-            r8 = [percentage: percentage,
-                  shrinking: readAabR8Percentage(stats, "noShrinkingPercentage"),
-                  optimization: readAabR8Percentage(stats, "noOptimizationPercentage")]
-        } catch (IllegalArgumentException | groovy.json.JsonException e) {
-            r8Error = e instanceof groovy.json.JsonException ? "r8.json 格式无效" : e.message
+        } catch (Exception ignored) {
         }
     }
     def results = []
@@ -2168,18 +2117,10 @@ def parseAabObfuscationInfo(File aabFile) {
     output.add([key: "混淆比例", value: "采用=${selected.name}; 混淆占比=${formatAabPercent(selected.percentage)}"])
     results.each { result -> output.add([key: "混淆比例", value: "${result.selected ? '[采用]' : '[对比]'} ${result.name} | ${formatAabPercent(result.percentage)}"]) }
     output.add([key: "混淆检测", value: "DEX文件=${dexReports.size()}; R8校验=${r8 == null ? '未采用' : '匹配'}"])
-    if (r8Error != null) output.add([key: "混淆检测", value: "r8.json 未采用：${r8Error}"])
-    if (r8 != null) {
-        def metrics = [shrinking: r8.shrinking, optimization: r8.optimization, obfuscation: r8.percentage]
-        def summary = metrics.collect { name, value ->
-            "${name}=${value == null ? '无数据' : formatAabPercent(value)}"
-        }.join("; ")
-        output.add([key: "混淆指标", value: "R8:${summary}"])
-    }
     def selectedCategories = r8 != null ? null : (mapping != null ? mapping.categories : heuristic.categories)
     ["class", "method", "field"].each { category ->
         def value = selectedCategories?.get(category)
-        output.add([key: "混淆分类", value: "${category} | 总数=${value == null ? '-' : value.total}; 疑似混淆=${value == null ? '-' : value.obfuscated}; 占比=${value == null ? '-' : formatAabPercent(value.percentage)}"])
+        output.add([key: "混淆分类", value: "${category} | 总数=${value?.total ?: '-'}; 疑似混淆=${value?.obfuscated ?: '-'}; 占比=${value == null ? '-' : formatAabPercent(value.percentage)}"])
     }
     if (mapping != null) output.add([key: "混淆分类", value: "mapping成员 | 总数=${mapping.memberTotal}; 疑似混淆=${mapping.memberObfuscated}; 占比=${formatAabPercent(mapping.memberPercentage)}"])
     return output
@@ -2862,31 +2803,9 @@ def parseApkFileInfo(flavorName, apkFile) {
             [name: "Smaato", pattern: ["com.smaato."]],
             [name: "TradPlusAdx", pattern: ["com.tradplus.", "tp.exchange"]],
             [name: "Unity3D", pattern: ["com.unity3d.services.ads.", "com.unity3d.ads."]],
-            [name: "Vungle/Liftoff", pattern: ["com.vungle.", "vungle.warren."]],
-            [name: "PubNative/Verve", pattern: ["net.pubnative.", "verve."]],
+            [name: "Vungle", pattern: ["com.vungle.", "vungle.warren."]],
+            [name: "Verve", pattern: ["net.pubnative.", "verve."]],
             [name: "Yandex", pattern: ["com.yandex.mobile.ads."]],
-            [name: "TaurusX", pattern: ["com.taurusx.tax."]],
-            [name: "KwaiAds", pattern: ["com.kwai.network."]],
-            [name: "BeesAds", pattern: ["org.wgt.ads."]],
-            [name: "YSONetwork", pattern: ["com.ysocorp."]],
-            [name: "Moloco", pattern: ["com.moloco.sdk."]],
-            [name: "Amazon", pattern: ["com.amazon."]],
-            [name: "AlgoriX", pattern: ["com.alxad."]],
-            [name: "zMaticoo", pattern: ["com.zmaticoo.sdk."]],
-            [name: "Kidoz", pattern: ["com.kidoz.sdk."]],
-            [name: "Superawesome", pattern: ["tv.superawesome.sdk."]],
-            [name: "Start.io", pattern: ["com.startapp."]],
-            [name: "Huawei", pattern: ["com.huawei.openalliance.ad."]],
-            [name: "Appnext", pattern: ["com.appnext.ads."]],
-            [name: "Ogury", pattern: ["com.ogury.ad."]],
-            [name: "Criteo", pattern: ["com.criteo.publisher."]],
-            [name: "Maio", pattern: ["jp.maio.sdk.android."]],
-            [name: "Yeahmobi", pattern: ["com.maticoo.sdk."]],
-            [name: "ToponAdx", pattern: ["com.anythink."]],
-            [name: "AdColony", pattern: ["com.adcolony.sdk."]],
-            [name: "Yahoo", pattern: ["com.yahoo.ads."]],
-            [name: "MyTarget/VKAds", pattern: ["com.my.target."]],
-            [name: "Chartboost/Helium", pattern: ["com.chartboost.sdk."]],
     ]
     def matchedPlatforms = []
     adPlatformRules.each { rule ->
@@ -3125,7 +3044,7 @@ def printAnalyzeBundleInfo(flavorName, bundleFile, aabInfo, apkInfo) {
             addAnalyzeInfoContent(flavorName, "AAB混淆信息 -->")
             addAnalyzeInfoContent(flavorName, separator)
             aabInfo.obfuscationInfo.each { item ->
-                addAnalyzeInfoContent(flavorName, formatAabObfuscationLine(item))
+                addAnalyzeInfoContent(flavorName, "    " + item.key + " | " + item.value)
             }
         }
     }
@@ -3189,7 +3108,7 @@ def printAnalyzeBundleInfo(flavorName, bundleFile, aabInfo, apkInfo) {
                     writer.writeLine("AAB混淆信息 -->")
                     writer.writeLine(separator)
                     aabInfo.obfuscationInfo.each { item ->
-                        writer.writeLine(formatAabObfuscationLine(item))
+                        writer.writeLine("    " + item.key + " | " + item.value)
                     }
                 }
             }
