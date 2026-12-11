@@ -49,7 +49,7 @@
 ,
   { "path": "release/script/dependencies/ads-1.3.4.gradle", "size": "12.09KB", "modified_time": "2025-08-08 15:27:27" }
 ,
-  { "path": "release/sdk/sitads/sitads_1.4.5.topon-release.aar", "size": "266.38KB", "modified_time": "2026-12-11 15:01:04" }
+  { "path": "release/sdk/sitads/sitads_1.4.5.topon-release.aar", "size": "269.22KB", "modified_time": "2026-12-11 18:51:17" }
 ,
   { "path": "release/sdk/sitads/sitads_1.4.5.gen-release.aar", "size": "300.30KB", "modified_time": "2026-11-26 16:49:44" }
 ,
@@ -81,7 +81,7 @@
 ,
   { "path": "release/sdk/sitads/sitads_1.3.8-release.aar", "size": "260.83KB", "modified_time": "2026-04-28 16:52:44" }
 ,
-  { "path": "release/sdk/shxads/shxads_1.4.5.topon-release.aar", "size": "266.45KB", "modified_time": "2026-12-11 15:00:59" }
+  { "path": "release/sdk/shxads/shxads_1.4.5.topon-release.aar", "size": "268.99KB", "modified_time": "2026-12-11 18:51:10" }
 ,
   { "path": "release/sdk/shxads/shxads_1.4.5.gen-release.aar", "size": "300.91KB", "modified_time": "2026-11-26 16:49:41" }
 ,
@@ -119,7 +119,7 @@
 ,
   { "path": "release/sdk/shxads/shxads_1.3.6-release.aar", "size": "253.03KB", "modified_time": "2026-03-13 11:06:54" }
 ,
-  { "path": "release/sdk/runads/runads_1.4.5.topon-release.aar", "size": "266.44KB", "modified_time": "2026-12-11 15:00:54" }
+  { "path": "release/sdk/runads/runads_1.4.5.topon-release.aar", "size": "269.13KB", "modified_time": "2026-12-11 18:51:04" }
 ,
   { "path": "release/sdk/runads/runads_1.4.5.gen-release.aar", "size": "300.72KB", "modified_time": "2026-11-26 16:49:39" }
 ,
@@ -135,7 +135,7 @@
 ,
   { "path": "release/sdk/runads/runads_1.4.1-release.aar", "size": "294.10KB", "modified_time": "2026-08-20 11:49:56" }
 ,
-  { "path": "release/sdk/museads/museads_1.4.5.topon-release.aar", "size": "266.17KB", "modified_time": "2026-12-11 15:00:49" }
+  { "path": "release/sdk/museads/museads_1.4.5.topon-release.aar", "size": "269.40KB", "modified_time": "2026-12-11 18:50:57" }
 ,
   { "path": "release/sdk/museads/museads_1.4.5.gen-release.aar", "size": "300.62KB", "modified_time": "2026-11-26 16:49:36" }
 ,
@@ -179,7 +179,7 @@
 ,
   { "path": "release/sdk/mtsads/mtsads_1.3.5-release.aar", "size": "251.78KB", "modified_time": "2025-10-10 15:30:34" }
 ,
-  { "path": "release/sdk/mobsdk/mobsdk_1.4.5.topon-release.aar", "size": "266.17KB", "modified_time": "2026-12-11 15:00:43" }
+  { "path": "release/sdk/mobsdk/mobsdk_1.4.5.topon-release.aar", "size": "269.06KB", "modified_time": "2026-12-11 18:50:50" }
 ,
   { "path": "release/sdk/mobsdk/mobsdk_1.4.5.gen-release.aar", "size": "300.51KB", "modified_time": "2026-11-26 16:49:33" }
 ,
@@ -227,7 +227,7 @@
 ,
   { "path": "release/sdk/mobads/mobads_1.3.4-release.aar", "size": "249.58KB", "modified_time": "2025-08-08 19:35:14" }
 ,
-  { "path": "release/sdk/mixads/mixads_1.4.5.topon-release.aar", "size": "266.29KB", "modified_time": "2026-12-11 15:00:37" }
+  { "path": "release/sdk/mixads/mixads_1.4.5.topon-release.aar", "size": "269.00KB", "modified_time": "2026-12-11 18:50:39" }
 ,
   { "path": "release/sdk/mixads/mixads_1.4.5.gen-release.aar", "size": "300.85KB", "modified_time": "2026-11-26 16:49:31" }
 ,
@@ -265,7 +265,7 @@
 ,
   { "path": "release/sdk/mixads/mixads_1.3.6-release.aar", "size": "253.32KB", "modified_time": "2026-03-13 11:06:48" }
 ,
-  { "path": "release/sdk/luxads/luxads_1.4.5.topon-release.aar", "size": "266.35KB", "modified_time": "2026-12-11 15:00:30" }
+  { "path": "release/sdk/luxads/luxads_1.4.5.topon-release.aar", "size": "269.61KB", "modified_time": "2026-12-11 18:50:27" }
 ,
   { "path": "release/sdk/luxads/luxads_1.4.5.gen-release.aar", "size": "300.69KB", "modified_time": "2026-11-26 16:49:28" }
 ,
@@ -305,7 +305,7 @@
 ,
   { "path": "release/sdk/luxads/luxads_1.3.5-release.aar", "size": "244.89KB", "modified_time": "2025-11-12 12:22:44" }
 ,
-  { "path": "release/sdk/blueads/blueads_1.4.5.topon-release.aar", "size": "266.76KB", "modified_time": "2026-12-11 15:00:16" }
+  { "path": "release/sdk/blueads/blueads_1.4.5.topon-release.aar", "size": "269.23KB", "modified_time": "2026-12-11 18:50:11" }
 ,
   { "path": "release/sdk/blueads/blueads_1.4.5.gen-release.aar", "size": "300.83KB", "modified_time": "2026-11-26 16:49:26" }
 ,
@@ -349,7 +349,7 @@
 ,
   { "path": "release/sdk/argads/argads_1.3.4-release.aar", "size": "249.75KB", "modified_time": "2025-08-08 19:35:08" }
 ,
-  { "path": "release/sdk/abtads/abtads_1.4.5.topon-release.aar", "size": "266.32KB", "modified_time": "2026-12-11 15:00:23" }
+  { "path": "release/sdk/abtads/abtads_1.4.5.topon-release.aar", "size": "268.97KB", "modified_time": "2026-12-11 18:50:21" }
 ,
   { "path": "release/sdk/abtads/abtads_1.4.5.gen-release.aar", "size": "300.76KB", "modified_time": "2026-11-26 16:49:23" }
 ,
@@ -387,5 +387,5 @@
 ,
   { "path": "release/sdk/abtads/abtads_1.3.6-release.aar", "size": "253.49KB", "modified_time": "2026-03-13 11:06:41" }
 ,
-  { "path": "release/logs/commit_message.log", "size": "5.53KB", "modified_time": "2026-12-11 15:01:24" }
+  { "path": "release/logs/commit_message.log", "size": "5.58KB", "modified_time": "2026-12-11 18:51:59" }
 ]
